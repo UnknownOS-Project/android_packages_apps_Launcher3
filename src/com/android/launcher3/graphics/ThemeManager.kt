@@ -35,6 +35,7 @@ import com.android.launcher3.graphics.theme.ThemePreference
 import com.android.launcher3.graphics.theme.ThemePreference.Companion.MONO_THEME_VALUE
 import com.android.launcher3.icons.DotRenderer.IconShapeInfo
 import com.android.launcher3.icons.GraphicsUtils.generateIconShape
+import com.android.launcher3.icons.IconPack
 import com.android.launcher3.icons.IconShape
 import com.android.launcher3.icons.IconThemeController
 import com.android.launcher3.shapes.IconShapeModel.Companion.DEFAULT_ICON_RADIUS
@@ -63,6 +64,9 @@ constructor(
     overlayChangeHandler: OverlayChangeHandler,
     lifecycle: DaggerSingletonTracker,
 ) {
+
+    /** UnknownOS: icons from a U plugin. Part of the theme code, so a change reloads all icons. */
+    val iconPack = IconPack(context, prefs) { mainExecutor.execute { verifyIconState() } }
 
     private val _iconShapeData = MutableListenableRef(IconShape.EMPTY)
 
@@ -108,7 +112,9 @@ constructor(
         lifecycle.addCloseable {
             prefs.removeListener(prefListener, PREF_ICON_SHAPE)
             iconState.closeController()
+            iconPack.close()
         }
+        iconPack.start()
     }
 
     private fun verifyIconState() {
@@ -182,7 +188,10 @@ constructor(
                 }
 
         val themeKey = themePreference.value
-        val themeCode = themeKey?.toString() ?: "no-theme"
+        val packState = iconPack.state
+        val themeCode =
+            (themeKey?.toString() ?: "no-theme") +
+                if (packState.isEmpty()) "" else "|$packState"
 
         val iconControllerFactory =
             if (oldState?.themeCode == themeCode) {

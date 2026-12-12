@@ -16,11 +16,17 @@
 package com.android.launcher3.icons;
 
 import android.content.Context;
+import android.content.pm.ApplicationInfo;
+import android.content.pm.ComponentInfo;
+import android.content.pm.PackageItemInfo;
 import android.content.res.Resources;
 import android.content.res.XmlResourceParser;
+import android.graphics.drawable.Drawable;
 import android.text.TextUtils;
 import android.util.ArrayMap;
 import android.util.Log;
+
+import androidx.core.os.BuildCompat;
 
 import com.android.launcher3.R;
 import com.android.launcher3.config.FeatureFlags;
@@ -64,6 +70,25 @@ public class LauncherIconProvider extends IconProvider {
     @Override
     protected ThemeData getThemeDataForPackage(String packageName) {
         return getThemedIconMap().get(packageName);
+    }
+
+    // UnknownOS: an icon from a U plugin wins over the app's own, also for clock and calendar.
+    @Override
+    public Drawable getIcon(ComponentInfo info, int iconDpi) {
+        final Drawable icon = loadPluginIcon(info);
+        return icon != null ? icon : super.getIcon(info, iconDpi);
+    }
+
+    @Override
+    public Drawable getIcon(ApplicationInfo info, int iconDpi) {
+        final Drawable icon = loadPluginIcon(info);
+        return icon != null ? icon : super.getIcon(info, iconDpi);
+    }
+
+    private Drawable loadPluginIcon(PackageItemInfo info) {
+        // The system marks the icons of archived apps; keep that visible.
+        if (BuildCompat.isAtLeastV() && info.isArchived) return null;
+        return mThemeManager.getIconPack().load(info.packageName);
     }
 
     @Override
